@@ -1,0 +1,27 @@
+# Откомпилированные файлы Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Виртуальные окружения Python
+venv/
+env/
+ENV/
+.venv/
+
+# Файлы с секретами и переменными окружения
+.env
+.env.local
+
+# Базы данных
+*.db
+*.sqlite
+*.sqlite3
+
+# Системные файлы ОС (на всякий случай)
+.DS_Store
+Thumbs.db
+/1
+/2
+/docs
+/extension
