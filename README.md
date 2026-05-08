@@ -99,6 +99,28 @@ sudo systemctl status tg-player.service
 /add_btn "+15 сек" forward 15
 ```
 
+Примеры добавления других кнопок:
+
+Перемотка назад на 15 секунд:
+```
+/add_btn "-15 сек" rewind 15
+```
+
+Пауза / Воспроизведение:
+```
+/add_btn "⏯ Пауза" pause 0
+```
+
+Пропустить заставку:
+```
+/add_btn "⏭ Заставка" skip_intro 0
+```
+
+Следующая серия:
+```
+/add_btn "⏭ След. серия" next_episode 0
+```
+
 ## Установка Chrome Extension
 
 1. Откройте браузер Google Chrome (или любой браузер на базе Chromium).
