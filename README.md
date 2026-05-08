@@ -24,7 +24,7 @@ sudo apt install python3 python3-venv python3-pip git -y
 ```bash
 sudo mkdir -p /opt/tg-player-remote
 # Скопируйте файлы проекта в /opt/tg-player-remote
-cd /opt/tg-player-remote/backend
+cd /opt/tg-player-remote
 ```
 
 Создайте виртуальное окружение и установите зависимости:
@@ -36,9 +36,9 @@ pip install -r requirements.txt
 
 ### 2. Настройка переменных окружения
 
-Создайте файл `.env` в директории `backend`:
+Создайте файл `.env` в корневой директории проекта:
 ```bash
-nano /opt/tg-player-remote/backend/.env
+nano /opt/tg-player-remote/.env
 ```
 
 Добавьте в него следующие строки, заменив значения на свои:
@@ -62,9 +62,9 @@ After=network.target
 
 [Service]
 User=root
-WorkingDirectory=/opt/tg-player-remote/backend
-Environment="PATH=/opt/tg-player-remote/backend/venv/bin"
-ExecStart=/opt/tg-player-remote/backend/venv/bin/python main.py
+WorkingDirectory=/opt/tg-player-remote
+Environment="PATH=/opt/tg-player-remote/venv/bin"
+ExecStart=/opt/tg-player-remote/venv/bin/python main.py
 Restart=always
 RestartSec=5
 
@@ -87,6 +87,17 @@ sudo systemctl status tg-player.service
 ```
 
 Сервер будет запущен и начнет слушать WebSocket-соединения на порту `8000`.
+
+### 5. Настройка кнопок бота
+
+По умолчанию база данных кнопок (`buttons.db`) пуста. Для добавления кнопок управления используйте команду `/add_btn` в Telegram-боте:
+```
+/add_btn "Название" действие значение
+```
+Пример добавления кнопки перемотки вперед на 15 секунд:
+```
+/add_btn "+15 сек" forward 15
+```
 
 ## Установка Chrome Extension
 
