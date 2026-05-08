@@ -1,16 +1,14 @@
 import asyncio
 import logging
 import os
-import shlex
 import json
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher, types, F
-from aiogram.filters import CommandStart, Command
-from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.filters import CommandStart
+from aiogram.types import ReplyKeyboardMarkup, KeyboardButton
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 import uvicorn
-import db
 
 load_dotenv()
 
@@ -27,8 +25,17 @@ logging.basicConfig(level=logging.INFO)
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
-# Initialize DB
-db.init_db()
+BUTTONS_FILE = os.path.join(os.path.dirname(__file__), 'buttons.json')
+
+def load_buttons():
+    try:
+        with open(BUTTONS_FILE, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except Exception as e:
+        logging.error(f"Error loading buttons.json: {e}")
+        return []
+
+buttons_config = load_buttons()
 
 active_connections = set()
 
@@ -60,83 +67,38 @@ async def websocket_endpoint(websocket: WebSocket):
     except WebSocketDisconnect:
         active_connections.remove(websocket)
 
-def get_dynamic_keyboard():
-    buttons = db.get_all_buttons()
+def get_reply_keyboard():
     keyboard = []
     row = []
-    for btn in buttons:
-        callback_data = f"action:{btn['action']}:{btn['value'] if btn['value'] is not None else ''}"
-        row.append(InlineKeyboardButton(text=btn['name'], callback_data=callback_data))
+    for btn in buttons_config:
+        row.append(KeyboardButton(text=btn['label']))
         if len(row) == 2:
             keyboard.append(row)
             row = []
     if row:
         keyboard.append(row)
-    return InlineKeyboardMarkup(inline_keyboard=keyboard)
+    return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True)
 
 @dp.message(F.from_user.id != ADMIN_TG_ID)
 async def ignore_non_admins(message: types.Message):
     pass
 
-@dp.callback_query(F.from_user.id != ADMIN_TG_ID)
-async def ignore_non_admins_callbacks(callback: types.CallbackQuery):
-    pass
-
 @dp.message(CommandStart())
 async def cmd_start(message: types.Message):
-    await message.answer("Welcome to the Player Remote Bot!", reply_markup=get_dynamic_keyboard())
+    await message.answer("Welcome to the Player Remote Bot!", reply_markup=get_reply_keyboard())
 
-@dp.message(Command("add_btn"))
-async def cmd_add_btn(message: types.Message):
-    # Format: /add_btn "Name" action value
-    # Example: /add_btn "Вперед 15" forward 15
-    try:
-        args_str = message.text.split(maxsplit=1)[1]
-        args = shlex.split(args_str)
-        
-        name = args[0]
-        action = args[1]
-        value = int(args[2]) if len(args) > 2 else None
-        
-        db.add_button(name, action, value)
-        await message.answer(f"Button '{name}' added.", reply_markup=get_dynamic_keyboard())
-    except Exception as e:
-        await message.answer(f"Usage: /add_btn \"Name\" action [value]\nError: {e}")
-
-@dp.message(Command("rm_btn"))
-async def cmd_rm_btn(message: types.Message):
-    try:
-        btn_id = int(message.text.split()[1])
-        db.remove_button(btn_id)
-        await message.answer(f"Button {btn_id} removed.", reply_markup=get_dynamic_keyboard())
-    except Exception as e:
-        await message.answer(f"Usage: /rm_btn <id>\nError: {e}")
-
-@dp.message(Command("list_btns"))
-async def cmd_list_btns(message: types.Message):
-    buttons = db.get_all_buttons()
-    if not buttons:
-        await message.answer("No buttons.")
+@dp.message(F.text)
+async def handle_message(message: types.Message):
+    if message.from_user.id != ADMIN_TG_ID:
         return
-    text = "\n".join([f"{b['id']}: {b['name']} ({b['action']} {b['value'] if b['value'] is not None else ''})" for b in buttons])
-    await message.answer(text)
-
-@dp.callback_query(F.data.startswith("action:"))
-async def handle_action(callback: types.CallbackQuery):
-    parts = callback.data.split(":")
-    action = parts[1]
-    value_str = parts[2] if len(parts) > 2 and parts[2] else None
     
-    value = None
-    if value_str is not None:
-        try:
-            value = int(value_str)
-        except ValueError:
-            value = value_str
-            
-    logging.info(f"Action triggered: {action}, value: {value}")
-    await broadcast_action(action, value)
-    await callback.answer(f"Action: {action}")
+    for btn in buttons_config:
+        if message.text == btn['label']:
+            action = btn['action']
+            value = btn.get('value')
+            logging.info(f"Action triggered: {action}, value: {value}")
+            await broadcast_action(action, value)
+            return
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)
